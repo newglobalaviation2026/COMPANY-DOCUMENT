@@ -1,0 +1,24 @@
+// Company Document branding (only app display names and PNG images).
+// Read only exact public-facing branding doc; never list or delete.
+// Uses existing gcdocActive() and gcdocProfile() Crew Room role checks.
+function gcdocBrandImage(v) {
+  return v is string && v.size() <= 350000 &&
+    (v == '' || v.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$'));
+}
+function gcdocBrandValid(d) {
+  return d.keys().hasAll(['companyName','appName','logo','icon','version','updatedAt']) &&
+    d.keys().hasOnly(['companyName','appName','logo','icon','version','updatedAt']) &&
+    d.companyName is string && d.companyName.size() >= 1 && d.companyName.size() <= 80 &&
+    d.appName is string && d.appName.size() >= 1 && d.appName.size() <= 80 &&
+    gcdocBrandImage(d.logo) && gcdocBrandImage(d.icon) &&
+    d.version is int && d.version >= 1 && d.version <= 100000000 &&
+    d.updatedAt == request.time;
+}
+match /gaCompanyDocBranding/main {
+  allow get: if true;
+  allow list, delete: if false;
+  allow create: if gcdocActive() && gcdocProfile().role == 'superadmin' &&
+    gcdocBrandValid(request.resource.data) && request.resource.data.version == 1;
+  allow update: if gcdocActive() && gcdocProfile().role == 'superadmin' &&
+    gcdocBrandValid(request.resource.data) && request.resource.data.version == resource.data.version + 1;
+}
