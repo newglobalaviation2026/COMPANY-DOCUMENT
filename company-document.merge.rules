@@ -1,0 +1,58 @@
+// GLOBAL AVIATION COMPANY DOCUMENT — add inside existing /databases/{database}/documents.
+function gcdocProfile() {
+  return get(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid)).data;
+}
+function gcdocActive() {
+  return request.auth != null && gcdocProfile().active == true
+    && gcdocProfile().role in ['user','admin','superadmin'];
+}
+function gcdocAdmin() { return gcdocActive() && gcdocProfile().role in ['admin','superadmin']; }
+function gcdocText(v,max) { return v is string && v.size() <= max; }
+function gcdocId(v) { return v is string && v.matches('^[A-Za-z0-9-]{1,80}$'); }
+function gcdocValidMeta(d) {
+  return d.keys().hasAll(['title','div','cat','rev','effective','notes','fileName','fileId','chunkCount','size','visibility','version','updatedAt','updatedBy'])
+    && d.keys().hasOnly(['title','div','cat','rev','effective','notes','fileName','fileId','chunkCount','size','visibility','version','updatedAt','updatedBy'])
+    && gcdocText(d.title,180) && d.title.size() > 0 && gcdocId(d.div) && gcdocId(d.cat)
+    && gcdocText(d.rev,60) && gcdocText(d.effective,10) && gcdocText(d.notes,2000)
+    && gcdocText(d.fileName,255) && d.fileName.matches('.*[.][pP][dD][fF]$')
+    && gcdocId(d.fileId) && d.chunkCount is int && d.chunkCount >= 1 && d.chunkCount <= 132
+    && d.size is int && d.size >= 5 && d.size <= 52428800
+    && d.size > (d.chunkCount - 1) * 400000 && d.size <= d.chunkCount * 400000
+    && d.visibility == (d.div == 'hrd' ? 'restricted' : 'crew')
+    && d.version is int && d.version >= 1 && d.version <= 100000000
+    && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+}
+function gcdocValidStructure(d) {
+  return d.keys().hasOnly(['divisions','version','updatedAt'])
+    && d.keys().hasAll(['divisions','version','updatedAt'])
+    && d.divisions is list && d.divisions.size() <= 200
+    && d.version is int && d.version >= 1 && d.version <= 100000000
+    && d.updatedAt == request.time;
+}
+match /gaCompanyDocStructure/main {
+  allow get: if gcdocActive();
+  allow list, delete: if false;
+  allow create: if gcdocAdmin() && gcdocValidStructure(request.resource.data) && request.resource.data.version == 1;
+  allow update: if gcdocAdmin() && gcdocValidStructure(request.resource.data) && request.resource.data.version == resource.data.version + 1;
+}
+match /gaCompanyDocuments/{id} {
+  allow read: if gcdocActive() && (gcdocAdmin() || resource.data.visibility == 'crew');
+  allow create: if gcdocAdmin() && gcdocId(id) && gcdocValidMeta(request.resource.data) && request.resource.data.version == 1;
+  allow update: if gcdocAdmin() && gcdocId(id) && gcdocValidMeta(request.resource.data) && request.resource.data.version == resource.data.version + 1;
+  allow delete: if gcdocAdmin();
+}
+function gcdocChunkParent(d) { return get(/databases/$(database)/documents/gaCompanyDocuments/$(d.docId)).data; }
+function gcdocValidChunk(d,id) {
+  return d.keys().hasAll(['docId','fileId','index','data']) && d.keys().hasOnly(['docId','fileId','index','data'])
+    && gcdocId(d.docId) && gcdocId(d.fileId) && d.index is int && d.index >= 0 && d.index < 132
+    && id.matches('^' + d.docId + '_' + d.fileId + '_[0-9]{4}$')
+    && d.data is bytes && d.data.size() > 0 && d.data.size() <= 400000;
+}
+match /gaCompanyDocChunks/{id} {
+  allow get: if gcdocActive() && (gcdocAdmin() ||
+    (gcdocChunkParent(resource.data).fileId == resource.data.fileId &&
+     gcdocChunkParent(resource.data).visibility == 'crew'));
+  allow list, update: if false;
+  allow create: if gcdocAdmin() && gcdocValidChunk(request.resource.data,id);
+  allow delete: if gcdocAdmin();
+}
