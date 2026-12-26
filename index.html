@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<head>
+<!-- GA_FRESH_OPEN_V1: network-fresh top-level entry, preserving all app/session parameters. -->
+<script>
+(function(){
+  if(window.top!==window.self||navigator.onLine===false)return;
+  try{
+    const u=new URL(location.href), key='_ga_fresh';
+    if(u.searchParams.has(key)){u.searchParams.delete(key);history.replaceState(history.state,'',u.href);return;}
+    if(u.searchParams.has('attendance_sso'))return;
+    u.searchParams.set(key,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+    location.replace(u.href);
+  }catch(e){console.warn('Fresh navigation unavailable',e);}
+})();
+</script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Company Document | Global Aviation</title><link id="siteIcon" rel="icon" type="image/png"><link id="touchIcon" rel="apple-touch-icon"><meta id="appTitleMeta" name="apple-mobile-web-app-title" content="Company Document">
 <style>
 :root{--ink:#20211f;--muted:#77776f;--gold:#b18b47;--gold-dark:#79591e;--paper:#f7f7f3;--line:#e5e3dc;--black:#171916;--white:#fff;--shadow:0 6px 22px #3135240b}
