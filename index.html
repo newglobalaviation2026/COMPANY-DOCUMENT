@@ -189,7 +189,7 @@ const isSuperadmin=()=>onlineReady&&profile?.role==='superadmin'&&!!auth.current
 const safeImage=v=>typeof v==='string'&&v.length<=350000&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';
 function brandImage(el,src,fallback){el.replaceChildren();if(src){const img=document.createElement('img');img.alt='';img.src=src;img.onerror=()=>{el.textContent=fallback};el.append(img)}else el.textContent=fallback}
 function applyBrand(){const b=brandSettings;document.title=b.appName+' | '+b.companyName;$('loginCompany').textContent=b.companyName.toUpperCase();$('sidebarCompany').textContent=b.companyName.toUpperCase();for(const id of ['loginAppName','sidebarAppName','crumbAppName'])$(id).textContent=b.appName;$('crumbCompany').textContent=b.companyName;$('exitTitle').textContent='Leave '+b.appName+'?';$('appTitleMeta').content=b.appName;
- for(const id of ['loginEmblem','sidebarEmblem'])brandImage($(id),b.logo,'A');
+ for(const id of ['loginEmblem','sidebarEmblem'])brandImage($(id),gaOpsBrand.logoOr(b.logo),'A');
  for(const id of ['siteIcon','touchIcon']){if(b.icon)$(id).href=b.icon;else $(id).removeAttribute('href')}
  if(state&&!selected.div)$('heading').textContent=b.appName;
 }
@@ -325,6 +325,15 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 $('addDivision').onclick=()=>showForm('division');$('addCategory').onclick=()=>showForm('category');$('addDoc').onclick=$('emptyUpload').onclick=()=>showForm('doc');$('manage').onclick=()=>{if(!canManage())return;renderManage();$('manageDialog').showModal();closeMenu()};$('search').oninput=renderRows;$('sort').onchange=renderRows;$('mobileMenu').onclick=()=>{$('sidebar').classList.toggle('open');$('overlay').classList.toggle('open')};$('overlay').onclick=closeMenu;
 $('loginForm').onsubmit=async e=>{e.preventDefault();const identifier=$('loginEmail').value.trim().toLowerCase();$('loginButton').disabled=true;try{await signInWithEmailAndPassword(auth,identifier==='superadmin'?'superadmin@crew-room.e-project-aviation.invalid':identifier,$('loginPass').value);$('loginPass').value=''}catch(e){gate('Sign in failed. Check your Crew Room credentials.',true)}finally{$('loginButton').disabled=false}};
 $('logout').onclick=$('gateLogout').onclick=()=>{if(saving||brandSaving||brandBusy){notify('Please wait for the current operation to finish.');return}if(!$('exitDialog').open)$('exitDialog').showModal()};
+// Shared operational logo. Read-only: never writes branding or operational records.
+function createGAOperationalLogo({watch,read,onChange=()=>{}}){
+  let logo='',rev=-1;
+  function accept(s){const data=(typeof s.exists==='function'?s.exists():s.exists)?s.data():null;const nextRev=data?.rev??0;if(!Number.isInteger(nextRev)||nextRev<rev)return;const v=data?.logo;const next=typeof v==='string'&&v.length<=200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';rev=nextRev;if(next!==logo){logo=next;onChange();}}
+  try{watch(s=>{if(!s.metadata?.fromCache&&!s.metadata?.hasPendingWrites)accept(s)},()=>{});}catch{}
+  return Object.freeze({logoOr:fallback=>logo||fallback||'',async freshLogo(fallback=''){try{accept(await read());}catch{}return logo||fallback;}});
+}
+const gaOpsRef=doc(cloudDb,'gaConsecutiveSettings','branding');
+const gaOpsBrand=createGAOperationalLogo({watch:(next,err)=>onSnapshot(gaOpsRef,{includeMetadataChanges:true},next,err),read:()=>getDocFromServer(gaOpsRef),onChange:()=>applyBrand()});
 watchBrand();
 onAuthStateChanged(auth,watchAuth);
 
